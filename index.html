@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Sáng Khỏe — Nhắc giờ tập thể dục buổi sáng</title>
+<meta name="description" content="App nhắc giờ tập thể dục buổi sáng với bài tập mẫu, đồng hồ đếm ngược và chuỗi ngày liên tục.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --card2:#273449; --line:#334155;
+    --tx:#f1f5f9; --dim:#94a3b8; --acc:#f97316; --acc2:#fb923c; --ok:#22c55e; --ring:#f97316;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:linear-gradient(160deg,#0f172a 0%,#1a2340 60%,#0f172a 100%);
+    color:var(--tx); min-height:100dvh; padding-bottom:env(safe-area-inset-bottom);
+  }
+  .wrap{max-width:480px;margin:0 auto;padding:20px 16px 40px}
+  header{display:flex;align-items:center;justify-content:space-between;margin:8px 0 20px}
+  .logo{display:flex;gap:10px;align-items:center}
+  .logo .sun{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--acc),#fbbf24);display:flex;align-items:center;justify-content:center;font-size:22px}
+  .logo h1{font-size:20px;font-weight:800}
+  .logo small{display:block;color:var(--dim);font-weight:400;font-size:12px}
+  .streak{text-align:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 14px}
+  .streak b{font-size:22px;color:var(--acc2)}
+  .streak span{display:block;font-size:11px;color:var(--dim)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+  .card h2{font-size:14px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+  .timeRow{display:flex;align-items:center;gap:12px}
+  input[type=time]{background:var(--card2);border:1px solid var(--line);color:var(--tx);font-size:28px;font-weight:700;border-radius:12px;padding:8px 12px;font-family:inherit}
+  .switch{margin-left:auto;position:relative;width:52px;height:30px;flex:none}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;inset:0;background:var(--card2);border:1px solid var(--line);border-radius:30px;transition:.2s;cursor:pointer}
+  .slider:before{content:"";position:absolute;width:22px;height:22px;border-radius:50%;left:3px;top:3px;background:var(--dim);transition:.2s}
+  .switch input:checked+.slider{background:var(--acc);border-color:var(--acc)}
+  .switch input:checked+.slider:before{transform:translateX(22px);background:#fff}
+  .hint{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.5}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;border-radius:14px;padding:13px 20px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+  .btn.primary{background:linear-gradient(135deg,var(--acc),#f59e0b);color:#fff;box-shadow:0 6px 18px rgba(249,115,22,.35)}
+  .btn.ghost{background:var(--card2);color:var(--tx);border:1px solid var(--line)}
+  .btn.block{width:100%;justify-content:center}
+  .perm{margin-bottom:16px}
+  #permState{font-size:12px;color:var(--dim);margin-left:10px}
+  ul.routine{list-style:none}
+  ul.routine li{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px dashed var(--line)}
+  ul.routine li:last-child{border:none}
+  .ex-emoji{font-size:22px;width:34px;text-align:center;flex:none}
+  .ex-name{font-weight:600;font-size:15px;flex:1}
+  .ex-dur{color:var(--acc2);font-weight:700;font-size:14px;white-space:nowrap}
+  .total{font-size:13px;color:var(--dim);margin-top:10px;text-align:right}
+  .stats{display:flex;gap:10px;margin-bottom:16px}
+  .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+  .stat b{font-size:18px;display:block}
+  .stat span{font-size:11px;color:var(--dim)}
+  footer{text-align:center;color:#64748b;font-size:11px;margin-top:26px;line-height:1.6}
+
+  /* ===== Màn hình tập ===== */
+  #player{position:fixed;inset:0;background:linear-gradient(160deg,#111827,#1e293b);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:50;padding:24px;text-align:center}
+  #player.on{display:flex}
+  .ring{position:relative;width:230px;height:230px;margin:18px 0}
+  .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .ring .track{fill:none;stroke:var(--card2);stroke-width:12}
+  .ring .bar{fill:none;stroke:var(--ring);stroke-width:12;stroke-linecap:round;transition:stroke-dashoffset .3s linear}
+  .ring .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .mid b{font-size:56px;font-weight:800}
+  .ring .mid span{color:var(--dim);font-size:12px}
+  #exName{font-size:22px;font-weight:800}
+  #exNext{color:var(--dim);font-size:13px;margin-top:6px;min-height:18px}
+  .pBtns{display:flex;gap:12px;margin-top:22px}
+  .pBtns .btn{padding:12px 22px}
+  #done{position:fixed;inset:0;background:#0f172a;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:60;text-align:center;padding:24px}
+  #done.on{display:flex}
+  #done .big{font-size:64px}
+  #done h2{font-size:24px;margin:10px 0 6px}
+  #done p{color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <div class="sun">☀️</div>
+      <div><h1>Sáng Khỏe</h1><small id="today"></small></div>
+    </div>
+    <div class="streak"><b id="streakN">0</b><span>ngày liên tục 🔥</span></div>
+  </header>
+
+  <div class="card perm">
+    <h2>Thông báo</h2>
+    <button class="btn primary" id="permBtn">🔔 Bật nhắc giờ tập</button>
+    <span id="permState"></span>
+  </div>
+
+  <div class="card">
+    <h2>⏰ Giờ tập buổi sáng</h2>
+    <div class="timeRow">
+      <input type="time" id="time" value="06:00">
+      <label class="switch">
+        <input type="checkbox" id="remindOn" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+    <p class="hint">Khi đến giờ, app sẽ gửi thông báo nhắc bạn tập. Giữ app trên màn hình chính để không bỏ lỡ.</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="totalN">0</b><span>buổi đã tập</span></div>
+    <div class="stat"><b id="totalMin">0</b><span>phút vận động</span></div>
+  </div>
+
+  <div class="card">
+    <h2>🤸 Chuỗi bài tập buổi sáng</h2>
+    <ul class="routine" id="routineList"></ul>
+    <p class="total" id="totalTxt"></p>
+    <button class="btn primary block" id="startBtn" style="margin-top:14px">▶️ Bắt đầu tập ngay</button>
+  </div>
+
+  <footer>
+    Cài lên điện thoại: mở link này bằng Chrome/Safari → chọn
+    <b>"Thêm vào màn hình chính"</b>.<br>Made with DeepAI Code ☀️
+  </footer>
+</div>
+
+<!-- Màn hình tập -->
+<div id="player">
+  <div id="exName"></div>
+  <div class="ring">
+    <svg viewBox="0 0 230 230">
+      <circle class="track" cx="115" cy="115" r="104"></circle>
+      <circle class="bar" id="bar" cx="115" cy="115" r="104"></circle>
+    </svg>
+    <div class="mid"><b id="sec">30</b><span>giây</span></div>
+  </div>
+  <div id="exNext"></div>
+  <div class="pBtns">
+    <button class="btn ghost" id="pauseBtn">⏸ Tạm dừng</button>
+    <button class="btn ghost" id="skipBtn">⏭ Bỏ qua</button>
+    <button class="btn ghost" id="quitBtn">✕ Thoát</button>
+  </div>
+</div>
+
+<!-- Màn hình hoàn thành -->
+<div id="done">
+  <div class="big">🏆</div>
+  <h2>Xuất sắc!</h2>
+  <p id="doneTxt">Bạn đã hoàn thành buổi tập sáng hôm nay.</p>
+  <button class="btn primary" id="doneBtn" style="margin-top:20px">Hoàn tất</button>
+</div>
+
+<script>
+const EX = [
+  {e:'🌅', n:'Thở sâu, vươn vai', s:40},
+  {e:'🙆', n:'Xoay cổ & vai', s:40},
+  {e:'💥', n:'Vung tay hít bụng (Jumping jack)', s:45},
+  {e:'🦵', n:'Squat chậm', s:45},
+  {e:'💪', n:'Hít đất chân nâng cao', s:40},
+  {e:'🧘', n:'Plank',
+   s:30},
+  {e:'🚶', n:'Đi chỗ / vươn vai kết thúc', s:30},
+];
+const $=id=>document.getElementById(id);
+const fmt=t=>String(t).padStart(2,'0');
+const todayStr=()=>new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
+const LS={get k(){return JSON.parse(localStorage.getItem('sangkhoe')||'{}')}};
+
+let S=Object.assign({time:'06:00',remind:true,streak:0,lastDay:'',total:0,min:0},LS.k);
+const save=()=>localStorage.setItem('sangkhoe',JSON.stringify(S));
+
+$('today').textContent=todayStr();
+$('time').value=S.time; $('remindOn').checked=S.remind;
+$('streakN').textContent=S.streak; $('totalN').textContent=S.total; $('totalMin').textContent=S.min;
+
+// Danh sách bài tập
+const list=$('routineList');
+EX.forEach(x=>{const li=document.createElement('li');
+  li.innerHTML=`<span class="ex-emoji">${x.e}</span><span class="ex-name">${x.n}</span><span class="ex-dur">${x.s}s</span>`;
+  list.appendChild(li);});
+const totalS=EX.reduce((a,b)=>a+b.s,0);
+$('totalTxt').textContent=`Tổng: ${Math.round(totalS/60)} phút mỗi sáng`;
+
+// Thông báo
+function refreshPerm(){
+  const p=('Notification' in window)?Notification.permission:'unsupported';
+  $('permState').textContent=p==='granted'?'✅ Đã bật':p==='denied'?'❌ Bị chặn — mở cài đặt trình duyệt':p==='unsupported'?'Thiết bị không hỗ trợ':'';
+  $('permBtn').style.display=p==='granted'?'none':'';
+}
+$('permBtn').onclick=async()=>{await Notification.requestPermission();refreshPerm();};
+refreshPerm();
+
+// Đặt giờ
+$('time').onchange=e=>{S.time=e.target.value;save();};
+$('remindOn').onchange=e=>{S.remind=e.target.checked;save();};
+
+// Vòng lặp kiểm tra giờ (khi app đang mở)
+setInterval(()=>{
+  if(!S.remind||Notification.permission!=='granted')return;
+  const now=new Date();const hhmm=`${fmt(now.getHours())}:${fmt(now.getMinutes())}`;
+  const key=now.toDateString();
+  if(hhmm===S.time&&S.lastNotified!==key){
+    S.lastNotified=key;save();
+    new Notification('☀️ Sáng Khỏe',{body:`Đã ${S.time} — giờ tập thể dục buổi sáng! Mở app và bắt đầu nhé 💪`});
+  }
+},20000);
+
+// ===== Máy đếm tập =====
+const bar=$('bar'),CIRC=2*Math.PI*104;
+bar.style.strokeDasharray=CIRC;
+let idx=0,left=0,timer=null,paused=false;
+
+$('startBtn').onclick=()=>startSession();
+function startSession(){idx=0;$('player').classList.add('on');paused=false;loadEx();}
+function loadEx(){
+  const x=EX[idx];left=x.s;
+  $('exName').textContent=`${x.e} ${x.n}`;
+  $('exNext').textContent=idx<EX.length-1?`Tiếp theo: ${EX[idx+1].e} ${EX[idx+1].n}`:'Bài cuối cùng!';
+  tick();
+  timer=setInterval(()=>{
+    if(paused)return;
+    left--;tick();
+    if(left<=3&&left>0)beep(880,.12);
+    if(left<=0){clearInterval(timer);beep(1320,.25);
+      idx++;idx<EX.length?loadEx():finish();}
+  },1000);
+}
+function tick(){
+  $('sec').textContent=left;
+  bar.style.strokeDashoffset=CIRC*(1-left/EX[idx].s);
+}
+function finish(){
+  $('player').classList.remove('on');
+  const today=new Date().toDateString();
+  if(S.lastDay!==today){S.lastDay=today;S.streak++;}S.total++;S.min+=Math.round(totalS/60);save();
+  $('streakN').textContent=S.streak;$('totalN').textContent=S.total;$('totalMin').textContent=S.min;
+  $('doneTxt').textContent=`Chuỗi ngày liên tục: ${S.streak} 🔥 — Tổng ${S.min} phút vận động.`;
+  $('done').classList.add('on');
+  if(Notification.permission==='granted')new Notification('🏆 Hoàn thành!',{body:'Bạn vừa xong buổi tập sáng. Giữ phong độ nhé!'});
+}
+$('doneBtn').onclick=()=>$('done').classList.remove('on');
+$('pauseBtn').onclick=e=>{paused=!paused;e.target.textContent=paused?'▶ Tiếp tục':'⏸ Tạm dừng';};
+$('skipBtn').onclick=()=>{clearInterval(timer);idx++;idx<EX.length?loadEx():finish();};
+$('quitBtn').onclick=()=>{clearInterval(timer);$('player').classList.remove('on');};
+
+// Tiếng bíp
+function beep(f,d){try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.3,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);o.start();o.stop(a.currentTime+d);}catch(e){}}
+
+// PWA
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
